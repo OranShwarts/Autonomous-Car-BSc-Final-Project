@@ -1,0 +1,74 @@
+STEP 1 - building the dataset from the database car_routes.db
+
+Dataset: 46 runs, 59154 samples, 16 inputs (LIDAR sectors), actions: F, L, R, B
+
+STEP 2 - split by runs (PDF section 8)
+  training   = runs 1-42
+  validation = runs 43, 44
+  test       = runs 45, 46   (never seen while training)
+
+STEP 3 - training MLP 'joystick':  16 -> 32 -> 16 -> 2 (joy_x, joy_y)
+  epoch   1/40  loss 0.102  acc 0.692  val_loss 0.067  val_acc 0.725
+  epoch   5/40  loss 0.096  acc 0.703  val_loss 0.062  val_acc 0.708
+  epoch  10/40  loss 0.095  acc 0.704  val_loss 0.066  val_acc 0.731
+  epoch  15/40  loss 0.095  acc 0.705  val_loss 0.058  val_acc 0.705
+  epoch  20/40  loss 0.095  acc 0.705  val_loss 0.065  val_acc 0.720
+  epoch  25/40  loss 0.095  acc 0.705  val_loss 0.059  val_acc 0.715
+  epoch  30/40  loss 0.095  acc 0.706  val_loss 0.057  val_acc 0.698
+  epoch  35/40  loss 0.095  acc 0.705  val_loss 0.063  val_acc 0.740
+  epoch  40/40  loss 0.095  acc 0.705  val_loss 0.059  val_acc 0.722
+  training took 582.5 s
+STEP 4 - TEST runs, MLP 'joystick'
+  accuracy: 73.2%   (831 of 1136 correct)
+  confusion matrix (rows = what the DRIVER did, columns = what the MODEL said)
+                   F      L      R      B
+    driver  F    406     17    175      0
+    driver  L     30     64      1      0
+    driver  R     82      0    361      0
+    driver  B      0      0      0      0
+    action   precision  recall    F1    examples
+       F       78.4%     67.9%   0.73      598
+       L       79.0%     67.4%   0.73       95
+       R       67.2%     81.5%   0.74      443
+       B        0.0%      0.0%   0.00        0
+    macro-F1 (average over the actions): 0.548
+    steering joy_x: R^2 = 0.521, correlation 0.772, average error 0.183
+    throttle joy_y: average error 0.175
+
+for comparison: RULE-BASED driver (no learning), TEST runs
+  accuracy: 70.1%   (796 of 1136 correct)
+  confusion matrix (rows = what the DRIVER did, columns = what the MODEL said)
+                   F      L      R      B
+    driver  F    427     30    141      0
+    driver  L     39     56      0      0
+    driver  R    127      3    313      0
+    driver  B      0      0      0      0
+    action   precision  recall    F1    examples
+       F       72.0%     71.4%   0.72      598
+       L       62.9%     58.9%   0.61       95
+       R       68.9%     70.7%   0.70      443
+       B        0.0%      0.0%   0.00        0
+    macro-F1 (average over the actions): 0.506
+
+MODEL COMPARISON on the test runs (PDF section 11)
+  model                          accuracy   macro-F1   parameters
+  always 'F' (no brain)             52.6%        -           0
+  rule-based (hand written)         70.1%     0.506           0
+  MLP joystick                     73.2%     0.548        1106
+  decision time of the MLP on this computer: 0.088 ms (the LIDAR gives a new picture only every ~170 ms)
+
+STEP 5 - final MLP 'joystick' trained on ALL 46 runs (40 epochs), 3 networks from different random starts (an ensemble)
+  network 1/3 trained (647 s)
+  network 2/3 trained (645 s)
+  network 3/3 trained (644 s)
+ENSEMBLE of 3 networks (their answers are averaged), each:
+Layer            Output   Params
+Input                16        0
+Dense+ReLU           32      544
+Dense+ReLU           16      528
+Dense+tanh            2       34
+Total parameters (weights + biases): 1106
+All 3 together: 3318 parameters
+  saved -> /home/carml/Desktop/car_ml_v4_final_2/ml_model.npz
+  report  -> ml_data/train_report.txt and ml_data/train_report.png
+RESULT: test accuracy 73% (rule-based 70%), 46 runs, 59154 samples
